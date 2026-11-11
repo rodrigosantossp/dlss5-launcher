@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.102.0
+
+### So o DLSS 4.5, para o jogo que nao tem DLSS
+
+- **Cartao novo "So o DLSS 4.5"**: aparece apenas em jogo sem DLSS e com um caminho real para ele. Jogo que ja tem DLSS, ou que nao tem upscaler nenhum, nao ve o cartao.
+- **Jogo que so tem FSR 2/3 ou XeSS**: o launcher poe o OptiScaler e o runtime do DLSS na pasta, manda o upscaler do jogo para o DLSS e forca o modelo de segunda geracao (preset M; L em Ultra Performance). Desligar devolve a pasta como era.
+- **Hookshot compilado sem DLSS**: o jogo e compilado de novo na mesma pasta com o SDK da NVIDIA, pelas ferramentas que o Hookshot Builder ja deixou no PC, e fica no modelo Transformer 2. Um seletor escolhe entre DLSS e DLAA; depois da primeira vez, ligar, desligar e trocar e na hora. O `ReShade.ini` e os add-ons do mod de HDR sao preservados.
+- **Runtime sempre o mais novo**, como no RHI: a lista `dlss` do indice dele diz qual e a versao mais nova, e o jogo onde este cartao pos o runtime e atualizado sozinho quando sai outra. O runtime de um jogo que ja tinha DLSS nao e tocado por este cartao. Todo arquivo so entra com a assinatura da NVIDIA; sem o indice, vale o repositorio oficial da NVIDIA.
+- Ligar o cartao aceita a licenca dos SDKs RTX da NVIDIA; o texto do cartao avisa antes.
+- Linha de comando: `dlss45 <jogo> [--dlaa] [--off] [--check]`.
+
 ## v1.101.0
 
 ### Recomps com mod, capa e ReShade em Vulkan

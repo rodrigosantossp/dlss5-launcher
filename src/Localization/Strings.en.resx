@@ -2063,6 +2063,78 @@ Your settings (nits, tone mapper) are preserved: only the mod file is replaced.<
   <data name="Mfg_Multiplier_Label" xml:space="preserve">
     <value>Frames per rendered frame</value>
   </data>
+  <data name="Dlss45_Title" xml:space="preserve">
+    <value>DLSS 4.5 only</value>
+  </data>
+  <data name="Dlss45_Badge" xml:space="preserve">
+    <value>Game without DLSS</value>
+  </data>
+  <data name="Dlss45_Desc_OptiScaler" xml:space="preserve">
+    <value>This game only has {0}. OptiScaler hands its frames to DLSS instead, with NVIDIA's newest runtime (kept up to date by itself) and the second-generation model (preset M). After turning it on, pick {0} in the game's video menu: that is what becomes DLSS. Insert opens OptiScaler's panel.</value>
+  </data>
+  <data name="Dlss45_Desc_Hookshot" xml:space="preserve">
+    <value>Hookshot has DLSS, but only in builds made with NVIDIA's SDK, and this one was not. Turning it on builds the game again in this same folder (10 to 45 minutes, using the CPU) and selects the Transformer 2 model (preset M). Saves, options and the HDR mod are kept.</value>
+  </data>
+  <data name="Dlss45_Desc_HookshotReady" xml:space="preserve">
+    <value>This Hookshot build was already made with NVIDIA's SDK. Turning it on or off is instant now: it only changes the game's options (Transformer 2 model, preset M).</value>
+  </data>
+  <data name="Dlss45_License" xml:space="preserve">
+    <value>The DLSS runtime and SDK are NVIDIA's and come from its official repository. By turning this on you accept the NVIDIA RTX SDKs license.</value>
+  </data>
+  <data name="Dlss45_Mode_Label" xml:space="preserve">
+    <value>Mode</value>
+  </data>
+  <data name="Dlss45_Mode_Hint" xml:space="preserve">
+    <value>DLSS renders below the screen resolution and reconstructs; DLAA renders at the screen resolution and only improves the image (heavier).</value>
+  </data>
+  <data name="Dlss45_Blocked_NoNvidia" xml:space="preserve">
+    <value>No NVIDIA card was found on this PC. DLSS only runs on RTX cards.</value>
+  </data>
+  <data name="Dlss45_Blocked_NoBuilder" xml:space="preserve">
+    <value>The Hookshot Builder tools that built this game are no longer on this PC. Open HookshotBuilder.exe once (it downloads them again) and come back.</value>
+  </data>
+  <data name="Dlss45_Blocked_Running" xml:space="preserve">
+    <value>Hookshot is running. Close the game to turn DLSS on or off.</value>
+  </data>
+  <data name="Dlss45_FetchingRuntime" xml:space="preserve">
+    <value>Downloading NVIDIA's DLSS runtime…</value>
+  </data>
+  <data name="Dlss45_BadRuntime" xml:space="preserve">
+    <value>The downloaded DLSS runtime failed verification ({0}). Nothing was installed.</value>
+  </data>
+  <data name="Dlss45_Building" xml:space="preserve">
+    <value>Building Hookshot with DLSS. It takes 10 to 45 minutes; you can use the PC meanwhile.</value>
+  </data>
+  <data name="Dlss45_BuildStep" xml:space="preserve">
+    <value>Building Hookshot with DLSS: {0}</value>
+  </data>
+  <data name="Dlss45_BuildFailed" xml:space="preserve">
+    <value>The Hookshot build stopped: {0} The log is at {1}</value>
+  </data>
+  <data name="Dlss45_BuildNoDlss" xml:space="preserve">
+    <value>The build finished, but the DLSS ngx folder did not appear. The log is at {0}</value>
+  </data>
+  <data name="Dlss45_BuildNoStart" xml:space="preserve">
+    <value>Could not start the Hookshot tools.</value>
+  </data>
+  <data name="Dlss45_NotOfferable" xml:space="preserve">
+    <value>This game has no path to DLSS: it already has DLSS, or it has neither FSR nor XeSS to redirect.</value>
+  </data>
+  <data name="Dlss45_Applied_OptiScaler" xml:space="preserve">
+    <value>DLSS 4.5 is on. In the game, pick {0} in the video menu.</value>
+  </data>
+  <data name="Dlss45_Applied_Hookshot" xml:space="preserve">
+    <value>DLSS 4.5 is on in Hookshot, in {0} mode.</value>
+  </data>
+  <data name="Dlss45_Removed" xml:space="preserve">
+    <value>DLSS 4.5 turned off.</value>
+  </data>
+  <data name="Cli_Help_Dlss45" xml:space="preserve">
+    <value>Turn on just DLSS 4.5 in a game that has no DLSS (--dlaa, --off, --check)</value>
+  </data>
+  <data name="Dlss45_RuntimeUpdated" xml:space="preserve">
+    <value>This game's DLSS runtime was updated to {0}.</value>
+  </data>
   <data name="Mfg_Removed" xml:space="preserve">
     <value>Multi Frame Generation removed.</value>
   </data>

@@ -2593,6 +2593,102 @@
     "en": "Frames per rendered frame",
     "pt-BR": "Quadros por quadro renderizado"
   },
+  "Dlss45_Title": {
+    "en": "DLSS 4.5 only",
+    "pt-BR": "Só o DLSS 4.5"
+  },
+  "Dlss45_Badge": {
+    "en": "Game without DLSS",
+    "pt-BR": "Jogo sem DLSS"
+  },
+  "Dlss45_Desc_OptiScaler": {
+    "en": "This game only has {0}. OptiScaler hands its frames to DLSS instead, with NVIDIA's newest runtime (kept up to date by itself) and the second-generation model (preset M). After turning it on, pick {0} in the game's video menu: that is what becomes DLSS. Insert opens OptiScaler's panel.",
+    "pt-BR": "Este jogo só tem {0}. O OptiScaler passa a entregar os quadros dele ao DLSS, com o runtime mais novo da NVIDIA (atualizado sozinho quando sai outro) e o modelo de segunda geração (preset M). Depois de ligar, escolha {0} no menu de vídeo do jogo: é ele que vira DLSS. A tecla Insert abre o painel do OptiScaler."
+  },
+  "Dlss45_Desc_Hookshot": {
+    "en": "Hookshot has DLSS, but only in builds made with NVIDIA's SDK, and this one was not. Turning it on builds the game again in this same folder (10 to 45 minutes, using the CPU) and selects the Transformer 2 model (preset M). Saves, options and the HDR mod are kept.",
+    "pt-BR": "O Hookshot tem DLSS, mas só em builds feitas com o SDK da NVIDIA, e esta não foi. Ligar compila o jogo de novo nesta mesma pasta (de 10 a 45 minutos, com o processador em uso) e ativa o modelo Transformer 2 (preset M). Saves, opções e o mod de HDR ficam."
+  },
+  "Dlss45_Desc_HookshotReady": {
+    "en": "This Hookshot build was already made with NVIDIA's SDK. Turning it on or off is instant now: it only changes the game's options (Transformer 2 model, preset M).",
+    "pt-BR": "Esta build do Hookshot já foi compilada com o SDK da NVIDIA. Ligar e desligar agora é na hora: muda só as opções do jogo (modelo Transformer 2, preset M)."
+  },
+  "Dlss45_License": {
+    "en": "The DLSS runtime and SDK are NVIDIA's and come from its official repository. By turning this on you accept the NVIDIA RTX SDKs license.",
+    "pt-BR": "O runtime e o SDK do DLSS são da NVIDIA e vêm do repositório oficial dela. Ao ligar, você aceita a licença dos SDKs RTX da NVIDIA."
+  },
+  "Dlss45_Mode_Label": {
+    "en": "Mode",
+    "pt-BR": "Modo"
+  },
+  "Dlss45_Mode_Hint": {
+    "en": "DLSS renders below the screen resolution and reconstructs; DLAA renders at the screen resolution and only improves the image (heavier).",
+    "pt-BR": "DLSS renderiza abaixo da resolução da tela e reconstrói; DLAA renderiza na resolução da tela e só melhora a imagem (mais pesado)."
+  },
+  "Dlss45_Blocked_NoNvidia": {
+    "en": "No NVIDIA card was found on this PC. DLSS only runs on RTX cards.",
+    "pt-BR": "Não achei uma placa NVIDIA neste PC. O DLSS só roda em placas RTX."
+  },
+  "Dlss45_Blocked_NoBuilder": {
+    "en": "The Hookshot Builder tools that built this game are no longer on this PC. Open HookshotBuilder.exe once (it downloads them again) and come back.",
+    "pt-BR": "As ferramentas do Hookshot Builder que construíram este jogo não estão mais no PC. Abra o HookshotBuilder.exe uma vez (ele as baixa de novo) e volte aqui."
+  },
+  "Dlss45_Blocked_Running": {
+    "en": "Hookshot is running. Close the game to turn DLSS on or off.",
+    "pt-BR": "O Hookshot está aberto. Feche o jogo para ligar ou desligar o DLSS."
+  },
+  "Dlss45_FetchingRuntime": {
+    "en": "Downloading NVIDIA's DLSS runtime…",
+    "pt-BR": "Baixando o runtime do DLSS da NVIDIA…"
+  },
+  "Dlss45_BadRuntime": {
+    "en": "The downloaded DLSS runtime failed verification ({0}). Nothing was installed.",
+    "pt-BR": "O runtime do DLSS baixado não passou na conferência ({0}). Nada foi instalado."
+  },
+  "Dlss45_Building": {
+    "en": "Building Hookshot with DLSS. It takes 10 to 45 minutes; you can use the PC meanwhile.",
+    "pt-BR": "Compilando o Hookshot com DLSS. Leva de 10 a 45 minutos; dá para usar o PC enquanto isso."
+  },
+  "Dlss45_BuildStep": {
+    "en": "Building Hookshot with DLSS: {0}",
+    "pt-BR": "Compilando o Hookshot com DLSS: {0}"
+  },
+  "Dlss45_BuildFailed": {
+    "en": "The Hookshot build stopped: {0} The log is at {1}",
+    "pt-BR": "A compilação do Hookshot parou: {0} O registro está em {1}"
+  },
+  "Dlss45_BuildNoDlss": {
+    "en": "The build finished, but the DLSS ngx folder did not appear. The log is at {0}",
+    "pt-BR": "A compilação terminou, mas a pasta ngx do DLSS não apareceu. O registro está em {0}"
+  },
+  "Dlss45_BuildNoStart": {
+    "en": "Could not start the Hookshot tools.",
+    "pt-BR": "Não deu para iniciar as ferramentas do Hookshot."
+  },
+  "Dlss45_NotOfferable": {
+    "en": "This game has no path to DLSS: it already has DLSS, or it has neither FSR nor XeSS to redirect.",
+    "pt-BR": "Este jogo não tem um caminho para o DLSS: ele já tem DLSS, ou não tem FSR nem XeSS para redirecionar."
+  },
+  "Dlss45_Applied_OptiScaler": {
+    "en": "DLSS 4.5 is on. In the game, pick {0} in the video menu.",
+    "pt-BR": "DLSS 4.5 ligado. No jogo, escolha {0} no menu de vídeo."
+  },
+  "Dlss45_Applied_Hookshot": {
+    "en": "DLSS 4.5 is on in Hookshot, in {0} mode.",
+    "pt-BR": "DLSS 4.5 ligado no Hookshot, em modo {0}."
+  },
+  "Dlss45_Removed": {
+    "en": "DLSS 4.5 turned off.",
+    "pt-BR": "DLSS 4.5 desligado."
+  },
+  "Cli_Help_Dlss45": {
+    "en": "Turn on just DLSS 4.5 in a game that has no DLSS (--dlaa, --off, --check)",
+    "pt-BR": "Liga só o DLSS 4.5 num jogo que não tem DLSS (--dlaa, --off, --check)"
+  },
+  "Dlss45_RuntimeUpdated": {
+    "en": "This game's DLSS runtime was updated to {0}.",
+    "pt-BR": "Runtime do DLSS deste jogo atualizado para {0}."
+  },
   "Mfg_Removed": {
     "en": "Multi Frame Generation removed.",
     "pt-BR": "Multi Frame Generation removido."

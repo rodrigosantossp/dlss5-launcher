@@ -89,6 +89,7 @@ public static class Cli
             "neural" => await NeuralAsync(rest.FirstOrDefault()),
             "dlss5" => await Dlss5Async(rest),
             "mfg" => await MfgAsync(rest),
+            "dlss45" => await Dlss45Async(rest),
             "instalado" or "installed" => await InstaladoAsync(rest.FirstOrDefault()),
             "auditoria" or "audit" => await AuditoriaAsync(rest),
             "addon" => await AddonAsync(rest),
@@ -577,6 +578,7 @@ public static class Cli
         HelpRow($"dlss5 {game} | --all", L.T("Cli_Help_Dlss5"));
         HelpRow($"neural {game}", L.T("Cli_Help_Neural"));
         HelpRow($"mfg {game} [--x 2..6] [--off]", L.T("Cli_Help_Mfg"));
+        HelpRow($"dlss45 {game} [--dlaa] [--off] [--check]", L.T("Cli_Help_Dlss45"));
         HelpRow($"instalado {game}", L.T("Cli_Help_Instalado"));
         HelpRow("auditoria", L.T("Cli_Help_Auditoria"));
         HelpRow("addon <arquivo>", L.T("Cli_Help_Addon"));
@@ -1244,6 +1246,70 @@ public static class Cli
         }
         if (alvos.Count > 1) Console.WriteLine($"\n{ok} instalado(s), {pulados} pulado(s), {falhos} com falha");
         return falhos > 0 ? 2 : 0;
+    }
+
+    /// <summary>
+    /// So o DLSS 4.5 num jogo que nao tem DLSS (ver Dlss45Service). `--check` so diz a rota.
+    /// Saida: 0 feito, 1 erro, 2 o jogo nao tem caminho (ja tem DLSS, ou nao ha o que redirecionar).
+    /// </summary>
+    private static async Task<int> Dlss45Async(string[] rest)
+    {
+        var query = rest.FirstOrDefault(a => !a.StartsWith('-'));
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            Console.Error.WriteLine("uso: dlss45 <jogo> [--dlaa] [--off] [--check]");
+            return 1;
+        }
+        var ctx = await LoadAsync();
+        var g = Resolve(ctx, query, out var err);
+        if (g is null) { Console.Error.WriteLine(err); return 1; }
+        var (_, state) = StateOf(ctx, g);
+        var target = state?.TargetDir ?? g.InstallDir;
+        // Sem estado guardado, o Hookshot do Tungsten tem o jogo em `bin`.
+        if (Dlss45Service.RaizHookshot(target) is null && Directory.Exists(Path.Combine(target, "bin"))
+            && Dlss45Service.RaizHookshot(Path.Combine(target, "bin")) is not null)
+            target = Path.Combine(target, "bin");
+
+        var det = Dlss45Service.Detect(g.InstallDir, target, NeuralUpliftService.ProbeHost().GpuName is not null);
+        Console.WriteLine($"{g.Name}");
+        Console.WriteLine($"  pasta          : {target}");
+        Console.WriteLine($"  rota           : {det.Rota}" + (det.Upscaler.Length > 0 ? $" ({det.Upscaler})" : "")
+                          + (det.Rota == Dlss45Service.Rota.Hookshot ? (det.Pronto ? " — build ja tem DLSS" : " — precisa compilar") : ""));
+        Console.WriteLine($"  ligado         : {(det.Applied ? "sim" + (det.Rota == Dlss45Service.Rota.Hookshot ? (det.Dlaa ? " (DLAA)" : " (DLSS)") : "") : "nao")}");
+        if (det.Blocker is not null) Console.WriteLine($"  impedimento    : {det.Blocker}");
+        // O runtime e sempre o mais novo do indice: quem ja esta ligado e atualizado aqui.
+        if (det.Offerable && !rest.Contains("--off"))
+        {
+            await Dlss45Service.BuscarMaisNovoAsync();
+            Console.WriteLine($"  runtime        : {Dlss45Service.VersaoDaBiblioteca()?.ToString() ?? "nenhum"} na biblioteca");
+            if (det.Applied && !rest.Contains("--check") && Dlss45Service.AtualizarNoJogo(target) is { } nova)
+                Console.WriteLine($"  atualizado para {nova}");
+        }
+        if (!det.Offerable) { Console.WriteLine("  => " + L.T("Dlss45_NotOfferable")); return 2; }
+        if (rest.Contains("--check")) return 0;
+        if (det.Blocker is not null) return 1;
+        try
+        {
+            if (rest.Contains("--off"))
+            {
+                Dlss45Service.Remove(det, target);
+                Console.WriteLine("  " + L.T("Dlss45_Removed"));
+                return 0;
+            }
+            var dlaa = rest.Contains("--dlaa");
+            string? dito = null;
+            await Dlss45Service.ApplyAsync(det, target, dlaa, new Progress<string>(s =>
+            {
+                if (s == dito) return;
+                dito = s;
+                Console.WriteLine("  " + s);
+            }));
+            Console.WriteLine("  " + (det.Rota == Dlss45Service.Rota.Hookshot
+                ? L.T("Dlss45_Applied_Hookshot", dlaa ? "DLAA" : "DLSS")
+                : L.T("Dlss45_Applied_OptiScaler", det.Upscaler.Length > 0 ? det.Upscaler : "FSR")));
+            return 0;
+        }
+        catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
     }
 
     private static async Task<int> DlssSetAsync(string[] rest)

@@ -1181,5 +1181,137 @@ if (match != null)
         Check(reavaliaveis.Any(p => p.Name == n), $"{n} entra na reavaliacao");
 }
 
+// So o DLSS 4.5 (Dlss45Service): o cartao so existe para o jogo sem DLSS e com um caminho real.
+{
+    var raiz45 = Path.Combine(fakeRoot, "dlss45");
+    Directory.CreateDirectory(raiz45);
+
+    // Jogo so com FSR: a rota e o OptiScaler. Liga (baixa o OptiScaler e o runtime assinado da
+    // NVIDIA de verdade), confere o que ficou na pasta, e desliga devolvendo a pasta como era.
+    var fsr = Path.Combine(raiz45, "JogoComFsr");
+    Directory.CreateDirectory(fsr);
+    File.Copy(Path.Combine(Environment.SystemDirectory, "cmd.exe"), Path.Combine(fsr, "jogo.exe"), true);
+    File.WriteAllText(Path.Combine(fsr, "amd_fidelityfx_dx12.dll"), "fsr");
+    var antes = Directory.GetFiles(fsr).Select(Path.GetFileName).OrderBy(n => n).ToList();
+    var d = Dlss45Service.Detect(fsr, fsr, temNvidia: true);
+    Check(d is { Rota: Dlss45Service.Rota.OptiScaler, Applied: false, Upscaler: "FSR", Blocker: null }, $"jogo so com FSR -> rota {d.Rota} ({d.Upscaler})");
+    Check(Dlss45Service.Detect(fsr, fsr, temNvidia: false).Blocker is not null, "sem placa NVIDIA o cartao aparece com o motivo, e nao liga");
+    try
+    {
+        await Dlss45Service.ApplyAsync(d, fsr, dlaa: false, new Progress<string>(_ => { }));
+        var ini45 = new IniFile(Path.Combine(fsr, "OptiScaler.ini"));
+        var runtime45 = Path.Combine(fsr, "nvngx_dlss.dll");
+        var v45 = DlssRuntimeService.ReadVersion(runtime45);
+        Check(File.Exists(Path.Combine(fsr, "version.dll")) && File.Exists(runtime45), "OptiScaler e o runtime do DLSS na pasta do jogo");
+        Check(v45 is not null && v45 >= new Version(310, 5, 0, 0) && DlssRuntimeService.IsGenuine(runtime45, out _), $"runtime assinado pela NVIDIA, com os modelos do DLSS 4.5 ({v45})");
+        Check(ini45.Get("Upscalers", "Dx12Upscaler") == "dlss" && ini45.Get("Upscalers", "VulkanUpscaler") == "dlss", "OptiScaler.ini manda o upscaler do jogo para o DLSS");
+        Check(ini45.Get("DLSS", "RenderPresetOverride") == "true" && ini45.Get("DLSS", "RenderPresetQuality") == "13"
+              && ini45.Get("DLSS", "RenderPresetUltraPerformance") == "12", "presets M (e L em Ultra Performance) forcados");
+        var ligado = Dlss45Service.Detect(fsr, fsr, temNvidia: true);
+        Check(ligado is { Rota: Dlss45Service.Rota.OptiScaler, Applied: true }, "ligado: o runtime que NOS pusemos nao faz o jogo 'ter DLSS'");
+        Dlss45Service.Remove(ligado, fsr);
+        var depois = Directory.GetFiles(fsr).Select(Path.GetFileName).OrderBy(n => n).ToList();
+        Check(antes.SequenceEqual(depois), $"desligar devolve a pasta como era ({string.Join(", ", depois.Except(antes))})");
+        Check(Dlss45Service.Detect(fsr, fsr, temNvidia: true) is { Applied: false, Rota: Dlss45Service.Rota.OptiScaler }, "desligado, o cartao continua oferecendo");
+    }
+    catch (Exception ex) { Check(false, "ligar o DLSS 4.5 pelo OptiScaler: " + ex.Message); }
+
+    // Jogo que ja tem DLSS, e jogo sem upscaler nenhum: sem cartao.
+    var comDlss = Path.Combine(raiz45, "JogoComDlss");
+    Directory.CreateDirectory(comDlss);
+    File.WriteAllText(Path.Combine(comDlss, "amd_fidelityfx_dx12.dll"), "fsr");
+    var daBiblioteca = Path.Combine(Dlss45Service.LibraryDir, "nvngx_dlss.dll");
+    if (File.Exists(daBiblioteca))
+    {
+        File.Copy(daBiblioteca, Path.Combine(comDlss, "nvngx_dlss.dll"), true);
+        Check(!Dlss45Service.Detect(comDlss, comDlss, true).Offerable, "jogo que ja tem DLSS nao ve o cartao");
+    }
+    else Check(false, "o runtime do DLSS devia estar na biblioteca depois de ligar");
+    var semNada = Path.Combine(raiz45, "JogoSemUpscaler");
+    Directory.CreateDirectory(semNada);
+    File.WriteAllText(Path.Combine(semNada, "jogo.dll"), "x");
+    Check(!Dlss45Service.Detect(semNada, semNada, true).Offerable, "jogo sem FSR nem XeSS nao ve o cartao");
+
+    // Hookshot: a pasta do jogo e a de cima de `bin`; sem `ngx`, precisa compilar; com `ngx`
+    // posta por outra pessoa, ja tem DLSS; com a nossa marca, ligar e desligar e o arquivo de opcoes.
+    var hs = Path.Combine(raiz45, "Hookshot");
+    Directory.CreateDirectory(Path.Combine(hs, "bin"));
+    File.WriteAllText(Path.Combine(hs, "hookshot_version.txt"), "version=v2.1.0\nbuilder=" + Path.Combine(raiz45, "nao-existe", "HookshotBuilder.exe") + "\n");
+    File.Copy(Path.Combine(Environment.SystemDirectory, "cmd.exe"), Path.Combine(hs, "bin", "hookshot.exe"), true);
+    File.WriteAllText(Path.Combine(hs, "hookshot_options.ini"), "hdr=2\ndlss=0\ndlss_model=0\nframe_generation=2\n");
+    var h = Dlss45Service.Detect(hs, Path.Combine(hs, "bin"), true);
+    Check(h is { Rota: Dlss45Service.Rota.Hookshot, Pronto: false, Applied: false } && h.Raiz == hs && h.Blocker is not null,
+        "Hookshot sem a build de DLSS: precisa compilar, e sem as ferramentas do builder diz por que nao da");
+    Directory.CreateDirectory(Path.Combine(hs, "ngx"));
+    File.WriteAllText(Path.Combine(hs, "ngx", "nvngx_dlss.dll"), "x");
+    Check(!Dlss45Service.Detect(hs, Path.Combine(hs, "bin"), true).Offerable, "Hookshot que ja veio com DLSS nao ve o cartao");
+    File.WriteAllText(Path.Combine(hs, "ngx", Dlss45Service.Marca), "x");
+    var pronto = Dlss45Service.Detect(hs, Path.Combine(hs, "bin"), true);
+    Check(pronto is { Rota: Dlss45Service.Rota.Hookshot, Pronto: true, Applied: false, Blocker: null }, "com a nossa marca: build pronta, desligado");
+    await Dlss45Service.ApplyAsync(pronto, Path.Combine(hs, "bin"), dlaa: true);
+    var op = Path.Combine(hs, "hookshot_options.ini");
+    Check(Dlss45Service.LerOpcao(op, "dlss") == "2" && Dlss45Service.LerOpcao(op, "dlss_model") == "1"
+          && Dlss45Service.LerOpcao(op, "hdr") == "2" && Dlss45Service.LerOpcao(op, "frame_generation") == "2",
+        "ligar em DLAA grava dlss=2 e o modelo Transformer 2, sem tocar nas outras opcoes");
+    Check(File.ReadAllText(op + ".antes-dlss45").Contains("dlss=0"), "as opcoes de antes ficam guardadas");
+    var aceso = Dlss45Service.Detect(hs, Path.Combine(hs, "bin"), true);
+    Check(aceso is { Applied: true, Dlaa: true }, "ligado, em DLAA");
+    Dlss45Service.SetMode(aceso, dlaa: false);
+    Check(Dlss45Service.LerOpcao(op, "dlss") == "1", "trocar para DLSS e na hora");
+    Dlss45Service.Remove(aceso, Path.Combine(hs, "bin"));
+    Check(Dlss45Service.LerOpcao(op, "dlss") == "0" && File.Exists(Path.Combine(hs, "ngx", "nvngx_dlss.dll")), "desligar zera a opcao e deixa a build");
+
+    // O runtime e sempre o mais novo do indice do RHI (a lista `dlss`), e o jogo onde o cartao
+    // o pos e levado para ele. Um runtime antigo de verdade (310.9.1, assinado) faz o papel do
+    // "de antes": na biblioteca, a busca o troca pelo mais novo; no jogo, a atualizacao tambem.
+    try
+    {
+        var indice45 = new DlssIndexService();
+        await indice45.LoadAsync();
+        var maisNovo = indice45.Newest(Dlss45Service.KindDlss);
+        Check(maisNovo is not null, $"o indice do RHI lista o Super Resolution (mais novo: {maisNovo?.Version})");
+        var pastaVelha = await DlssIndexService.FetchAsync(new DlssIndexService.Entry("dlss", "310.9.1",
+            "https://github.com/RankFTW/rhi-repo/releases/download/dlss-310.9.1/nvngx_dlss_310.9.1.zip"));
+        var velho = Directory.EnumerateFiles(pastaVelha, "nvngx_dlss.dll", SearchOption.AllDirectories).First();
+        var vVelha = DlssRuntimeService.ReadVersion(velho)!;
+        var daBib = Path.Combine(Dlss45Service.LibraryDir, "nvngx_dlss.dll");
+
+        File.Copy(velho, daBib, true);
+        Check(await Dlss45Service.BuscarMaisNovoAsync() && Dlss45Service.VersaoDaBiblioteca() > vVelha,
+            $"biblioteca com {vVelha} recebe o mais novo ({Dlss45Service.VersaoDaBiblioteca()})");
+        Check(!await Dlss45Service.BuscarMaisNovoAsync(), "ja no mais novo, nada e baixado de novo");
+
+        var jogo45 = Path.Combine(raiz45, "JogoAtualiza");
+        Directory.CreateDirectory(jogo45);
+        File.WriteAllText(Path.Combine(jogo45, "amd_fidelityfx_dx12.dll"), "fsr");
+        await Dlss45Service.ApplyAsync(Dlss45Service.Detect(jogo45, jogo45, true), jogo45, false);
+        var doJogo45 = Path.Combine(jogo45, "nvngx_dlss.dll");
+        File.Copy(velho, doJogo45, true);
+        var nova45 = await Dlss45Service.ManterAtualizadoAsync(jogo45);
+        Check(nova45 is not null && DlssRuntimeService.ReadVersion(doJogo45) == Dlss45Service.VersaoDaBiblioteca(),
+            $"jogo com o runtime {vVelha} posto por nos e levado para {nova45}");
+        Check(Dlss45Service.AtualizarNoJogo(jogo45) is null, "ja atualizado, nada e trocado");
+
+        // O runtime de um jogo que ja tinha DLSS nao e deste cartao: fica como esta.
+        File.Copy(velho, Path.Combine(comDlss, "nvngx_dlss.dll"), true);
+        Check(await Dlss45Service.ManterAtualizadoAsync(comDlss) is null
+              && DlssRuntimeService.ReadVersion(Path.Combine(comDlss, "nvngx_dlss.dll")) == vVelha,
+            "o runtime do proprio jogo nao e tocado por este cartao");
+
+        // Hookshot: a pasta `ngx` com a nossa marca tambem e atualizada.
+        File.Copy(velho, Path.Combine(hs, "ngx", "nvngx_dlss.dll"), true);
+        Check(Dlss45Service.AtualizarNoJogo(Path.Combine(hs, "bin")) is not null
+              && DlssRuntimeService.ReadVersion(Path.Combine(hs, "ngx", "nvngx_dlss.dll")) == Dlss45Service.VersaoDaBiblioteca(),
+            "a pasta ngx do Hookshot ligado por nos recebe o runtime novo");
+    }
+    catch (Exception ex) { Check(false, "runtime sempre o mais novo: " + ex.Message); }
+
+    // As linhas do make_game viram uma frase de andamento.
+    string etapa45 = ""; double fr45 = 0;
+    Check(Dlss45Service.FraseDaLinha("@@stage compile Compiling the game", ref etapa45, ref fr45) == "Compiling the game", "@@stage vira a etapa");
+    Check(Dlss45Service.FraseDaLinha("@@progress 0.375", ref etapa45, ref fr45) == "Compiling the game (38%)", "@@progress vira a porcentagem da etapa");
+    Check(Dlss45Service.FraseDaLinha("clang: note", ref etapa45, ref fr45) is null, "linha comum nao e andamento");
+}
+
 Console.WriteLine($"\n{(failures == 0 ? "TODOS OS TESTES PASSARAM" : failures + " FALHAS")}");
 return failures;

@@ -109,6 +109,8 @@ public class MainViewModel : ObservableObject
         EscolherTradutorCommand = new RelayCommand<string>(EscolherTradutor, _ => !Busy);
         MfgCommand = new AsyncRelayCommand(ToggleMfgAsync, () => !Busy && MfgBlocker is null);
         MfgMultiplierCommand = new RelayCommand<string>(EscolherMfgMultiplicador, _ => !Busy);
+        Dlss45Command = new AsyncRelayCommand(ToggleDlss45Async, () => !Busy && Dlss45Blocker is null);
+        Dlss45ModeCommand = new RelayCommand<string>(EscolherModoDlss45, _ => !Busy);
 
         RestoreAllDlssCommand = new AsyncRelayCommand(RestoreAllDlssAsync, () => !Busy);
         LaunchGameCommand = new RelayCommand(LaunchGame, () => Selected != null);
@@ -1099,6 +1101,138 @@ public class MainViewModel : ObservableObject
         if (int.TryParse(qual, out var n)) MfgMultiplier = n;
     }
 
+    // ---------- So o DLSS 4.5 ----------
+    //
+    // Cartao proprio, e so para o jogo que NAO tem DLSS (ver Dlss45Service): quem ja tem recebe
+    // o runtime novo pelo caminho de sempre, e nao precisa de um interruptor a mais.
+
+    private Dlss45Service.Detection? _dlss45;
+
+    private bool _showDlss45;
+    public bool ShowDlss45 { get => _showDlss45; set => Set(ref _showDlss45, value); }
+
+    private bool _dlss45Ready;
+    public bool Dlss45Ready
+    {
+        get => _dlss45Ready;
+        set { if (Set(ref _dlss45Ready, value)) OnPropertyChanged(nameof(Dlss45StateText)); }
+    }
+    public string Dlss45StateText => L.T(_dlss45Ready ? "Dlss5_State_On" : "Dlss5_State_Off");
+
+    private string _dlss45Desc = "";
+    public string Dlss45Desc { get => _dlss45Desc; set => Set(ref _dlss45Desc, value); }
+
+    private string? _dlss45Blocker;
+    public string? Dlss45Blocker
+    {
+        get => _dlss45Blocker;
+        set { if (Set(ref _dlss45Blocker, value)) OnPropertyChanged(nameof(Dlss45HasBlocker)); }
+    }
+    public bool Dlss45HasBlocker => _dlss45Blocker != null;
+
+    private bool _dlss45EscolheModo;
+    /// <summary>So o Hookshot escolhe entre DLSS e DLAA aqui; nos outros, o menu do jogo decide.</summary>
+    public bool Dlss45EscolheModo { get => _dlss45EscolheModo; set => Set(ref _dlss45EscolheModo, value); }
+
+    private bool _dlss45Dlaa;
+    public bool Dlss45Dlaa
+    {
+        get => _dlss45Dlaa;
+        set { if (Set(ref _dlss45Dlaa, value)) OnPropertyChanged(nameof(Dlss45NaoDlaa)); }
+    }
+    public bool Dlss45NaoDlaa => !_dlss45Dlaa;
+
+    private async Task CheckDlss45Async(int token)
+    {
+        if (token != _detailToken) return;
+        ShowDlss45 = false;
+        Dlss45Blocker = null;
+        _dlss45 = null;
+        var item = _detailItem;
+        if (item?.TargetDir is null) return;
+
+        var installDir = item.Game.InstallDir;
+        var targetDir = item.TargetDir;
+        var det = await LerPasta("dlss45", targetDir,
+            () => Dlss45Service.Detect(installDir, targetDir, NeuralUpliftService.ProbeHost().GpuName is not null));
+        if (token != _detailToken) return;
+
+        _dlss45 = det;
+        if (!det.Offerable) return;
+
+        Dlss45Ready = det.Applied;
+        Dlss45Blocker = det.Blocker;
+        // Como o RHI faz com o DLSS dos jogos: saiu runtime novo, o jogo onde este cartao pos
+        // o runtime e levado para ele sozinho. Fora do caminho do clique, e sem travar a janela.
+        if (det.Applied)
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    if (await Dlss45Service.ManterAtualizadoAsync(targetDir) is { } nova && token == _detailToken)
+                        DetailStatus = L.T("Dlss45_RuntimeUpdated", $"{nova.Major}.{nova.Minor}.{nova.Build}");
+                }
+                catch (Exception ex) { Log.Warn($"dlss45 auto-update: {ex.Message}"); }
+            });
+        Dlss45EscolheModo = det.Rota == Dlss45Service.Rota.Hookshot;
+        // Desligado, vale a ultima escolha feita nesta janela; ligado, o que o jogo tem gravado.
+        if (det.Applied) Dlss45Dlaa = det.Dlaa;
+        Dlss45Desc = det.Rota switch
+        {
+            Dlss45Service.Rota.Hookshot when det.Pronto => L.T("Dlss45_Desc_HookshotReady"),
+            Dlss45Service.Rota.Hookshot => L.T("Dlss45_Desc_Hookshot"),
+            _ => L.T("Dlss45_Desc_OptiScaler", det.Upscaler.Length > 0 ? det.Upscaler : "FSR"),
+        };
+        ShowDlss45 = true;
+    }
+
+    /// <summary>
+    /// Liga ou desliga so o DLSS 4.5 neste jogo.
+    ///
+    /// No Hookshot sem a build de DLSS, ligar e uma compilacao de dezenas de minutos: o andamento
+    /// vai para a linha de status, e o resto da janela fica ocupado ate ela terminar.
+    /// </summary>
+    private async Task ToggleDlss45Async()
+    {
+        var item = _detailItem;
+        if (item?.TargetDir is null || _dlss45 is not { Offerable: true } det) return;
+        var dir = item.TargetDir;
+        ActionBusy = true;
+        try
+        {
+            if (Dlss45Ready)
+            {
+                await Task.Run(() => Dlss45Service.Remove(det, dir));
+                DetailStatus = L.T("Dlss45_Removed");
+            }
+            else
+            {
+                var dlaa = _dlss45Dlaa;
+                await Dlss45Service.ApplyAsync(det, dir, dlaa, new Progress<string>(s => DetailStatus = s));
+                DetailStatus = det.Rota == Dlss45Service.Rota.Hookshot
+                    ? L.T("Dlss45_Applied_Hookshot", dlaa ? "DLAA" : "DLSS")
+                    : L.T("Dlss45_Applied_OptiScaler", det.Upscaler.Length > 0 ? det.Upscaler : "FSR");
+            }
+            _leituras.Clear();
+            if (item == _detailItem) await RefreshFolderAsync(_detailToken);
+        }
+        catch (Exception ex) { DetailStatus = ex.Message; }
+        finally { ActionBusy = false; RaiseCommands(); }
+    }
+
+    private void EscolherModoDlss45(string qual)
+    {
+        Dlss45Dlaa = qual == "dlaa";
+        // Com o DLSS ja ligado no Hookshot, a troca vale na hora (e so o arquivo de opcoes).
+        if (!Dlss45Ready || _dlss45 is not { Rota: Dlss45Service.Rota.Hookshot, Pronto: true } det) return;
+        try
+        {
+            Dlss45Service.SetMode(det, Dlss45Dlaa);
+            DetailStatus = L.T("Dlss45_Applied_Hookshot", Dlss45Dlaa ? "DLAA" : "DLSS");
+        }
+        catch (Exception ex) { DetailStatus = ex.Message; }
+    }
+
     private NeuralUpliftService.Detection? _neuralDetection;
 
     /// <summary>As duas buscas que percorrem a biblioteca INTEIRA ja rodaram nesta sessao. Ver
@@ -1215,6 +1349,8 @@ public class MainViewModel : ObservableObject
     /// <summary>Troca o multiplicador (2 a 6). Um comando so para os cinco botoes; quem
     /// distingue e o CommandParameter.</summary>
     public RelayCommand<string> MfgMultiplierCommand { get; }
+    public AsyncRelayCommand Dlss45Command { get; }
+    public RelayCommand<string> Dlss45ModeCommand { get; }
 
 
     public AsyncRelayCommand RestoreAllDlssCommand { get; }
@@ -1778,6 +1914,9 @@ public class MainViewModel : ObservableObject
         MfgLastRun = "";
         MfgUnlockText = "";
         MfgReady = false;
+        ShowDlss45 = false;
+        Dlss45Blocker = null;
+        Dlss45Ready = false;
         LoadVerdict = "";
         HasLoadVerdict = false;
         LoadVerdictOk = false;
@@ -1909,7 +2048,7 @@ public class MainViewModel : ObservableObject
             });
         }
 
-        await Task.WhenAll(CheckNeuralAsync(token), CheckMfgAsync(token), CheckDlssFixAsync(token));
+        await Task.WhenAll(CheckNeuralAsync(token), CheckMfgAsync(token), CheckDlssFixAsync(token), CheckDlss45Async(token));
 
         // Os ajustes do mod SAEM do caminho critico.
         //

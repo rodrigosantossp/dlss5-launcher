@@ -1487,6 +1487,104 @@
                             </Border>
 
 
+                            <!-- So o DLSS 4.5: para o jogo que nao tem DLSS.
+
+                                 Aparece onde ha um caminho de verdade (FSR ou XeSS para o
+                                 OptiScaler redirecionar, ou um Hookshot compilado sem o SDK da
+                                 NVIDIA). Jogo que ja tem DLSS nao ve este cartao. -->
+                            <Border Style="{StaticResource GlassCardGreen}" Margin="0,10,0,0"
+                                    Visibility="{Binding ShowDlss45, Converter={StaticResource BoolToVis}}">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center"
+                                                    HorizontalAlignment="Right">
+                                            <ToggleButton Style="{StaticResource Switch}"
+                                                          IsChecked="{Binding Dlss45Ready, Mode=OneWay}"
+                                                          Command="{Binding Dlss45Command}"
+                                                          HorizontalAlignment="Right"
+                                                          AutomationProperties.Name="{loc:Tr Dlss45_Title}"/>
+                                            <TextBlock Text="{Binding Dlss45StateText}" FontSize="10.5"
+                                                       HorizontalAlignment="Right" Margin="0,4,0,0"
+                                                       Foreground="{StaticResource TextDimBrush}"/>
+                                        </StackPanel>
+                                        <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{loc:Tr Dlss45_Title}"
+                                                           Style="{StaticResource CardTitle}" Foreground="#9FE3B4"/>
+                                                <Border Style="{StaticResource CardBadge}">
+                                                    <TextBlock Text="{loc:Tr Dlss45_Badge}"
+                                                               Style="{StaticResource CardBadgeText}"
+                                                               Foreground="#9FE3B4"/>
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Dlss45Desc}" TextWrapping="Wrap"
+                                                       Style="{StaticResource CardDesc}" Margin="0,4,0,0"/>
+                                            <TextBlock Text="{loc:Tr Dlss45_License}" FontSize="11"
+                                                       TextWrapping="Wrap" Foreground="{StaticResource TextFaintBrush}"
+                                                       Margin="0,4,0,0"/>
+                                        </StackPanel>
+                                    </DockPanel>
+
+                                    <!-- DLSS ou DLAA: so no Hookshot, onde a escolha e uma linha
+                                         do arquivo de opcoes. Nos outros jogos o menu de video
+                                         do proprio jogo decide a qualidade. -->
+                                    <DockPanel Margin="0,11,0,0"
+                                               Visibility="{Binding Dlss45EscolheModo, Converter={StaticResource BoolToVis}}">
+                                        <Border DockPanel.Dock="Right" CornerRadius="7"
+                                                Background="#17261C" BorderBrush="#2F5A3D"
+                                                BorderThickness="1" Padding="2"
+                                                VerticalAlignment="Center" Margin="8,0,0,0">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Button Content="DLSS" Padding="10,5"
+                                                        Command="{Binding Dlss45ModeCommand}"
+                                                        CommandParameter="dlss" AutomationProperties.Name="DLSS">
+                                                    <Button.Style>
+                                                        <Style TargetType="Button" BasedOn="{StaticResource SegBtn}">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Dlss45NaoDlaa}" Value="True">
+                                                                    <Setter Property="Background" Value="#2E7D4A"/>
+                                                                    <Setter Property="Foreground" Value="White"/>
+                                                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Button.Style>
+                                                </Button>
+                                                <Button Content="DLAA" Padding="10,5"
+                                                        Command="{Binding Dlss45ModeCommand}"
+                                                        CommandParameter="dlaa" AutomationProperties.Name="DLAA">
+                                                    <Button.Style>
+                                                        <Style TargetType="Button" BasedOn="{StaticResource SegBtn}">
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Dlss45Dlaa}" Value="True">
+                                                                    <Setter Property="Background" Value="#2E7D4A"/>
+                                                                    <Setter Property="Foreground" Value="White"/>
+                                                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Button.Style>
+                                                </Button>
+                                            </StackPanel>
+                                        </Border>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{loc:Tr Dlss45_Mode_Label}" FontSize="11.5"
+                                                       FontWeight="SemiBold" Foreground="#9FE3B4"/>
+                                            <TextBlock Text="{loc:Tr Dlss45_Mode_Hint}" FontSize="11"
+                                                       TextWrapping="Wrap" Margin="0,2,0,0"
+                                                       Foreground="{StaticResource TextFaintBrush}"/>
+                                        </StackPanel>
+                                    </DockPanel>
+
+                                    <Border Style="{StaticResource GlassCardPurple}" Margin="0,8,0,0"
+                                            Visibility="{Binding Dlss45HasBlocker, Converter={StaticResource BoolToVis}}">
+                                        <TextBlock Text="{Binding Dlss45Blocker}" FontSize="11"
+                                                   TextWrapping="Wrap"
+                                                   Foreground="{StaticResource TextFaintBrush}"/>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+
                             <!-- Leitura de referencia: as instrucoes, o executavel escolhido e o
                                  veredito do log.
 
