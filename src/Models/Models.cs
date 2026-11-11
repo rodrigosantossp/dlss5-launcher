@@ -1,6 +1,8 @@
 ﻿namespace RenoDXLauncher.Models;
 
-public enum GameStore { Steam, Epic, Gog, Xbox, Ubisoft, EA, BattleNet, Rockstar, Folder, Manual }
+/// <remarks>Os valores novos entram no FIM: os antigos mantem o numero. A ordem de confianca (qual
+/// achado vence quando dois scanners acham a mesma pasta) e a de <c>StoreScanners.Confianca</c>.</remarks>
+public enum GameStore { Steam, Epic, Gog, Xbox, Ubisoft, EA, BattleNet, Rockstar, Folder, Manual, Tungsten, Recomp }
 
 /// <summary>An installed game found by one of the store scanners.</summary>
 public class GameInfo

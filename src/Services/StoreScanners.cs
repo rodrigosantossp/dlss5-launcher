@@ -28,16 +28,50 @@ public static partial class StoreScanners
             Task.Run(ScanEa),
             Task.Run(ScanBattleNet),
             Task.Run(ScanRockstar),
+            Task.Run(TungstenScanner.ScanRecomps),
+            Task.Run(() => TungstenScanner.ScanJogos(catalog)),
         };
         if (catalog != null)
             tasks.Add(Task.Run(() => ScanGameFolders(catalog)));
         var results = await Task.WhenAll(tasks);
-        var games = results.SelectMany(r => r).ToList();
-        // de-dup by normalized install dir (a game can appear via more than one scanner);
-        // store order = trust order, so the launcher-native entry wins over the folder scan
-        return games
-            .GroupBy(g => Path.GetFullPath(g.InstallDir).TrimEnd('\\', '/').ToLowerInvariant())
-            .Select(g => g.OrderBy(x => x.Store).First())
+        return Deduplicar(results.SelectMany(r => r));
+    }
+
+    /// <summary>
+    /// Quem vence quando dois scanners acham o mesmo jogo: a loja, que sabe o nome e o id; depois o
+    /// Tungsten, que sabe o que instalou; e por ultimo a varredura de disco, que so adivinha.
+    /// </summary>
+    public static int Confianca(GameStore s) => s switch
+    {
+        GameStore.Recomp => 100,
+        GameStore.Tungsten => 101,
+        GameStore.Folder => 200,
+        GameStore.Manual => 201,
+        _ => (int)s,
+    };
+
+    /// <summary>
+    /// Um jogo, uma linha. A mesma pasta achada por dois scanners fica com o de mais confianca; e a
+    /// varredura de disco nao repete um jogo que outro scanner achou numa pasta de dentro ou de fora
+    /// da dela (o Hookshot: o recomp aponta `Hookshot\bin`, onde esta o executavel de verdade, e a
+    /// varredura acharia `Hookshot`, que so tem o lancador).
+    /// </summary>
+    public static List<GameInfo> Deduplicar(IEnumerable<GameInfo> achados)
+    {
+        static string Norm(string d) => Path.GetFullPath(d).TrimEnd('\\', '/').ToLowerInvariant();
+        var unicos = achados
+            .GroupBy(g => Norm(g.InstallDir))
+            .Select(g => g.OrderBy(x => Confianca(x.Store)).First())
+            .ToList();
+        var firmes = unicos.Where(g => g.Store is not (GameStore.Folder or GameStore.Manual))
+            .Select(g => Norm(g.InstallDir) + "\\").ToList();
+        bool Aninhado(string dir)
+        {
+            var d = Norm(dir) + "\\";
+            return firmes.Any(f => f != d && (f.StartsWith(d, StringComparison.Ordinal) || d.StartsWith(f, StringComparison.Ordinal)));
+        }
+        return unicos
+            .Where(g => g.Store != GameStore.Folder || !Aninhado(g.InstallDir))
             .OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
     }
@@ -590,8 +624,22 @@ public static partial class StoreScanners
                         catch (Exception ex) { Log.Warn($"folder scan {dir}: {ex.Message}"); }
                     }
                     // Nao e biblioteca: a propria pasta pode ser um jogo largado na raiz do disco.
-                    else candidatos.Add(dir);
+                    // Ali a prova e mais forte (arquivos de jogo, nao so um .exe): a raiz do C: e
+                    // onde ficam C:\dev, ferramentas e projetos, e todos tem executavel.
+                    else if (TemCaraDeJogo(dir)) candidatos.Add(dir);
                 }
+                // As bibliotecas dentro do perfil (C:\Users\<voce>\Games, ...): a raiz pula
+                // "Users" inteira, e era la que o Hookshot e outros ports gravam por padrao.
+                if (string.Equals(Path.GetPathRoot(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
+                                  drive.RootDirectory.FullName, StringComparison.OrdinalIgnoreCase))
+                    foreach (var biblioteca in BibliotecasDoPerfil())
+                        try
+                        {
+                            foreach (var filho in Directory.GetDirectories(biblioteca))
+                                if (!NaoEhJogoDir.Contains(Path.GetFileName(filho)))
+                                    candidatos.Add(filho);
+                        }
+                        catch (Exception ex) { Log.Warn($"folder scan {biblioteca}: {ex.Message}"); }
 
                 foreach (var dir in candidatos)
                 {
@@ -602,6 +650,7 @@ public static partial class StoreScanners
                         // executaveis que tenham dentro.
                         if (FolderGameResolver.EhDeposito(dir)) continue;
                         if (!TemExeDeJogo(dir)) continue;
+                        if (EhProjetoOuFerramenta(dir)) continue;
                         // O resolvedor da o nome: do catalogo quando reconhece, senao do
                         // ProductName do executavel, senao da pasta sem as decoracoes de release.
                         var resolvido = FolderGameResolver.Resolve(dir, catalog);
@@ -630,16 +679,104 @@ public static partial class StoreScanners
         AttributesToSkip = FileAttributes.ReparsePoint,
     };
 
-    /// <summary>Ha aqui dentro um executavel que parece um jogo? Para de procurar no primeiro.</summary>
-    private static bool TemExeDeJogo(string dir)
+    /// <summary>Ha aqui dentro um executavel que parece um jogo? Para de procurar no primeiro.
+    /// Um executavel numa pasta de compilacao (target\debug, node_modules...) nao conta.</summary>
+    internal static bool TemExeDeJogo(string dir)
     {
         try
         {
             var nome = Path.GetFileName(dir);
             return Directory.EnumerateFiles(dir, "*.exe", BuscaDeExe)
-                .Any(f => ExeLocator.PareceExeDeJogo(f, nome));
+                .Any(f => !EmPastaDeCompilacao(f, dir) && ExeLocator.PareceExeDeJogo(f, nome));
         }
         catch { return false; }
+    }
+
+    private static bool EmPastaDeCompilacao(string exe, string raiz)
+    {
+        var rel = Path.GetRelativePath(raiz, Path.GetDirectoryName(exe) ?? raiz);
+        if (rel == ".") return false;
+        var partes = rel.Split('\\', '/');
+        // "Binaries\Win64" (Unreal), "bin\x64" e "Release" de jogo comum ficam: so conta quando a
+        // pasta tem cara de projeto (abaixo) ou e uma destas que nenhum jogo usa.
+        return partes.Any(p => p.Equals("target", StringComparison.OrdinalIgnoreCase)
+                               || p.Equals("deps", StringComparison.OrdinalIgnoreCase)
+                               || p.Equals("node_modules", StringComparison.OrdinalIgnoreCase)
+                               || p.Equals("obj", StringComparison.OrdinalIgnoreCase)
+                               || p.Equals(".git", StringComparison.OrdinalIgnoreCase)
+                               || p.Equals("platform-tools", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>Arquivos que marcam um projeto de programacao ou um repositorio, na pasta ou um nivel abaixo.</summary>
+    private static readonly string[] MarcasDeProjeto =
+        { ".git", "Cargo.toml", "package.json", "CMakeLists.txt", "go.mod", "pyproject.toml", "Makefile", ".gitignore" };
+
+    /// <summary>
+    /// Esta pasta e um projeto de programacao, um repositorio ou uma caixa de ferramentas, e nao um
+    /// jogo? C:\dev, C:\xt2, um clone do GitHub: todos tem .exe e nenhum e jogo.
+    /// </summary>
+    private static bool EhProjetoOuFerramenta(string dir)
+    {
+        try
+        {
+            bool Marcada(string d) => MarcasDeProjeto.Any(m => File.Exists(Path.Combine(d, m)) || Directory.Exists(Path.Combine(d, m)))
+                                      || Directory.EnumerateFiles(d, "*.sln").Any();
+            if (Marcada(dir)) return true;
+            var filhos = Directory.GetDirectories(dir);
+            return filhos.Length <= 60 && filhos.Count(Marcada) >= 1 && !TemCaraDeJogo(dir);
+        }
+        catch { return false; }
+    }
+
+    /// <summary>
+    /// Arquivos que so jogo tem: o motor (Unity, Unreal, Godot), os pacotes de dados, a ponte da
+    /// Steam, o audio de jogo. Exigido da pasta largada na raiz do disco, onde "tem um .exe" nao basta.
+    /// </summary>
+    private static readonly string[] ArquivosDeJogo =
+    {
+        "UnityPlayer.dll", "GameAssembly.dll", "steam_api64.dll", "steam_api.dll", "EOSSDK-Win64-Shipping.dll",
+        "d3dx9_43.dll", "fmod.dll", "fmodstudio.dll", "bink2w64.dll", "binkw64.dll", "binkw32.dll",
+        "data.win", "game.pck", "nvngx_dlss.dll", "amd_fidelityfx_dx12.dll", "sl.interposer.dll",
+    };
+    private static readonly string[] ExtensoesDeJogo = { ".pak", ".pck", ".bnk", ".wem", ".vpk", ".rpf", ".arc", ".bundle", ".assets", ".forge", ".bdt", ".rpa", ".nup" };
+
+    private static readonly EnumerationOptions BuscaDeArquivoDeJogo = new()
+    {
+        IgnoreInaccessible = true,
+        RecurseSubdirectories = true,
+        MaxRecursionDepth = 4,
+        AttributesToSkip = FileAttributes.ReparsePoint,
+    };
+
+    internal static bool TemCaraDeJogo(string dir)
+    {
+        try
+        {
+            if (Directory.EnumerateDirectories(dir, "*_Data").Any()) return true;   // (Unity)
+            if (Directory.Exists(Path.Combine(dir, "Engine", "Binaries"))) return true;   // (Unreal)
+            var visto = 0;
+            foreach (var f in Directory.EnumerateFiles(dir, "*", BuscaDeArquivoDeJogo))
+            {
+                var nome = Path.GetFileName(f);
+                if (ArquivosDeJogo.Any(a => a.Equals(nome, StringComparison.OrdinalIgnoreCase))) return true;
+                if (ExtensoesDeJogo.Any(e => nome.EndsWith(e, StringComparison.OrdinalIgnoreCase))) return true;
+                if (++visto > 4000) break;   // (uma pasta enorme sem nada disso nao e jogo)
+            }
+        }
+        catch { }
+        return false;
+    }
+
+    /// <summary>As pastas de jogos dentro do perfil: Games e Jogos, em qualquer maiuscula.</summary>
+    private static IEnumerable<string> BibliotecasDoPerfil()
+    {
+        var perfil = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (string.IsNullOrEmpty(perfil)) yield break;
+        foreach (var nome in new[] { "Games", "Jogos", "My Games Installed" })
+        {
+            var d = Path.Combine(perfil, nome);
+            if (Directory.Exists(d)) yield return d;
+        }
     }
 
     /// <summary>

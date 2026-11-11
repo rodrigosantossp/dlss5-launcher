@@ -41,6 +41,8 @@ public class GameItemVm : ObservableObject
         GameStore.EA => "EA",
         GameStore.BattleNet => "Battle.net",
         GameStore.Rockstar => "Rockstar",
+        GameStore.Tungsten => "Tungsten",
+        GameStore.Recomp => "Recomp",
         GameStore.Folder => L.T("Main_Store_Folder"),
         _ => L.T("Main_Store_Manual"),
     };

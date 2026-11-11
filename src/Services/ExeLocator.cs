@@ -226,6 +226,9 @@ public static class ExeLocator
         "gamelaunchhelper", "easyanticheat", "vcredist", "dxsetup", "unins000",
         "crashreport", "crashhandler", "crashpad", "crashsender", "errorreport",
         "certsupdater", "prereqsetup",
+        // Ferramentas que vem junto de repack e download, e nunca sao o jogo: o verificador de
+        // hashes (a pasta MD5 do FitGirl), o baixador e o descompactador.
+        "quicksfv", "aria2c", "unarc", "isdone",
     };
 
     public static List<string> FindCandidates(GameInfo game, string? installSubdirOverride)
