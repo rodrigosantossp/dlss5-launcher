@@ -768,7 +768,6 @@
     "note": "Titulo do cartao.",
     "pt-BR": "Addon do DLSS 5"
   },
-
   "Dialog_Notes_Label": {
     "en": "HOW TO SET UP THIS GAME",
     "pt-BR": "COMO AJUSTAR ESTE JOGO"
@@ -3142,5 +3141,9 @@
   "Vulkan_LayerRegistered": {
     "en": "ReShade registered as a Vulkan layer (this game does not load a proxy DLL).",
     "pt-BR": "ReShade registrado como camada Vulkan (este jogo não carrega DLL de proxy)."
+  },
+  "Install_ReShade_VulkanLayerUac": {
+    "en": "This game runs on Vulkan: ReShade goes in as a Vulkan layer, which Windows only lets an administrator register. Confirm the prompt.",
+    "pt-BR": "Este jogo roda em Vulkan: o ReShade entra como camada Vulkan, que o Windows só deixa um administrador registrar. Confirme o pedido."
   }
 }

@@ -2837,7 +2837,7 @@ public class MainViewModel : ObservableObject
                 }
             }
 
-            var api = _rhi.GraphicsApi(item.Name);
+            var api = _rhi.GraphicsApi(item.Name) ?? mod.Api;   // games-index: "vulkan" -> camada, nao proxy
             var dllOverride = _rhi.DllNameOverride(item.Name);
             // O arquivo que o deploy vai escrever ja existia ANTES dele? (#12)
             //

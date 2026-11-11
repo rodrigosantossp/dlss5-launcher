@@ -18,6 +18,9 @@ public static partial class StoreScanners
     /// Passar null desliga a varredura de jogos soltos.</param>
     public static async Task<List<GameInfo>> ScanAllAsync(IReadOnlyList<CatalogEntry>? catalog = null)
     {
+        // Antes das varreduras, que leem dele nome e capa dos ports. Quase sempre e o cache do dia
+        // (instantaneo); sem rede, vale o cache que houver.
+        await RecompCatalog.AtualizarAsync();
         var tasks = new List<Task<List<GameInfo>>>
         {
             Task.Run(ScanSteam),
@@ -34,7 +37,9 @@ public static partial class StoreScanners
         if (catalog != null)
             tasks.Add(Task.Run(() => ScanGameFolders(catalog)));
         var results = await Task.WhenAll(tasks);
-        return Deduplicar(results.SelectMany(r => r));
+        // Antes do dedupe: uma pasta reconhecida como port passa a valer como recomp, e o dedupe
+        // tira a pasta-mae dela, que so tem o lancador.
+        return Deduplicar(TungstenScanner.ReconhecerPorts(results.SelectMany(r => r)));
     }
 
     /// <summary>

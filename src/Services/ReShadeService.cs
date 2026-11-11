@@ -304,6 +304,14 @@ public partial class ReShadeService
             return new DeployResult(false, L.T("Error_GameRunning"));
         var pe = PeUtils.Inspect(exePath, readImports: false);
         bool is64 = pe?.Is64Bit ?? true;
+
+        // Jogo Vulkan nao carrega proxy de DLL: ele so fala com vulkan-1.dll, e um dxgi.dll na
+        // pasta nunca entra no processo. A instalacao inteira ficava inerte, sem nem um
+        // ReShade.log. Aqui o ReShade entra como no RHI: a camada Vulkan global, e o ReShade.ini
+        // na pasta do jogo, que e o que o faz se ativar NESTE jogo.
+        if (UsaCamadaVulkan(exePath, apiOverride))
+            return await DeployCamadaVulkanAsync(targetDir, is64, progress);
+
         var version = await ProvisionAsync(progress);
         var source = Path.Combine(StageDir(version), is64 ? "ReShade64.dll" : "ReShade32.dll");
         if (!File.Exists(source))
@@ -359,14 +367,84 @@ public partial class ReShadeService
         BackupService.Copiar(targetDir, source, target, "reshade");
 
         // minimal ReShade.ini (RHI template): disable built-in addons that cost perf, esp. DX12
+        EscreverIniMinimo(targetDir);
+
+        return new DeployResult(true, L.T("Install_ReShade_Done", version, dllName), dllName);
+    }
+
+    /// <summary>
+    /// O ReShade deste jogo entra pela camada Vulkan? O override da API (indice do RHI, ou o
+    /// `deploy.api` do games-index) decide quando existe; sem ele, o proprio executavel.
+    /// </summary>
+    public static bool UsaCamadaVulkan(string exePath, string? apiOverride) =>
+        apiOverride is { Length: > 0 } api
+            ? api.Equals("vulkan", StringComparison.OrdinalIgnoreCase) || api.Equals("vlk", StringComparison.OrdinalIgnoreCase)
+            : VulkanLayerService.Applies(exePath);
+
+    /// <summary>
+    /// Registra a camada (uma vez para a maquina) e poe o ReShade.ini na pasta do jogo.
+    ///
+    /// A camada mora em HKLM, e o launcher roda sem elevacao. Sem permissao, ele se chama de novo
+    /// como administrador so para registrar (`vklayer`): um pedido do UAC, e nao "rode o launcher
+    /// como administrador e instale de novo".
+    /// </summary>
+    private async Task<DeployResult> DeployCamadaVulkanAsync(string targetDir, bool is64, IProgress<string>? progress)
+    {
+        bool registrada;
+        if (VulkanLayerService.IsRegistered(targetDir, is64))
+        {
+            VulkanLayerService.GarantirBitnessIrma(!is64);
+            registrada = true;
+        }
+        else
+        {
+            registrada = await VulkanLayerService.DeployAsync(this, targetDir, is64, progress);
+            if (!registrada)
+            {
+                progress?.Report(L.T("Install_ReShade_VulkanLayerUac"));
+                registrada = await RegistrarCamadaElevadoAsync(is64) && VulkanLayerService.IsRegistered(targetDir, is64);
+            }
+        }
+        if (!registrada)
+            return new DeployResult(false, L.T("Dlss5_Manual_VulkanAdmin"));
+
+        EscreverIniMinimo(targetDir);
+        Log.Info($"reshade: camada Vulkan para {targetDir}");
+        return new DeployResult(true, L.T("Vulkan_LayerRegistered"), null);
+    }
+
+    /// <summary>O proprio launcher, elevado, com `vklayer x64|x86`. false se o UAC foi recusado.</summary>
+    private static async Task<bool> RegistrarCamadaElevadoAsync(bool is64)
+    {
+        try
+        {
+            var exe = Environment.ProcessPath;
+            if (exe is null) return false;
+            var psi = new System.Diagnostics.ProcessStartInfo(exe, $"vklayer {(is64 ? "x64" : "x86")}")
+            {
+                UseShellExecute = true,
+                Verb = "runas",
+                WindowStyle = System.Diagnostics.ProcessWindowStyle.Hidden,
+            };
+            using var p = System.Diagnostics.Process.Start(psi);
+            if (p is null) return false;
+            await p.WaitForExitAsync().WaitAsync(TimeSpan.FromMinutes(3));
+            return p.ExitCode == 0;
+        }
+        catch (System.ComponentModel.Win32Exception) { Log.Info("vulkan layer: UAC recusado"); return false; }
+        catch (Exception ex) { Log.Warn($"vulkan layer elevado: {ex.Message}"); return false; }
+    }
+
+    /// <summary>ReShade.ini minimo (modelo do RHI): desliga os addons de fabrica que custam desempenho.
+    /// So acrescenta o que falta: um ini do usuario continua dele.</summary>
+    private static void EscreverIniMinimo(string targetDir)
+    {
         var ini = new IniFile(Path.Combine(targetDir, "ReShade.ini"));
         if (ini.Get("ADDON", "DisabledAddons", ignoreCase: true) is null)
             ini.Set("ADDON", "DisabledAddons", "Generic Depth,Effect Runtime Sync");
         if (ini.Get("OVERLAY", "TutorialProgress", ignoreCase: true) is null)
             ini.Set("OVERLAY", "TutorialProgress", "4");
         ini.Save();
-
-        return new DeployResult(true, L.T("Install_ReShade_Done", version, dllName), dllName);
     }
 
     /// <summary>

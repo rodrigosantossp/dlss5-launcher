@@ -18,6 +18,20 @@ public class GameInfo
     public string? LocalCoverPath { get; init; }
 
     /// <summary>
+    /// O mod RenoDX que vale para este jogo, pelo slug do catalogo (o `id` do mod no games-index).
+    ///
+    /// Para os recomps: o nome do port ("Hookshot (The Legend of Zelda: Ocarina of Time)") nunca
+    /// bate com o titulo do mod ("The Legend of Zelda: Ocarina of Time for Switch 2"), e afrouxar
+    /// a regra de nome traria falsos positivos para a biblioteca inteira. Quem sabe qual port e
+    /// qual jogo e o scanner que o achou; ele diz o slug, e o casamento por nome nem e tentado.
+    /// </summary>
+    public string? ModSlug { get; init; }
+
+    /// <summary>Capa vinda de quem instalou o jogo (o catalogo da aba Recomp do Tungsten), por
+    /// URL. Vale antes da busca por nome na Steam, que para um port acha outro jogo.</summary>
+    public string? CoverUrl { get; init; }
+
+    /// <summary>
     /// Esta pasta e sobra de um jogo desinstalado: tem arquivos nossos e nenhum executavel.
     ///
     /// Ela aparece na grade de proposito, com aviso. Some-la seria coerente — nao ha jogo — mas
@@ -49,6 +63,9 @@ public class CatalogEntry
     /// <summary>renodx-&lt;slug&gt;.addonXX — used to look up the settings manifest.</summary>
     public string? Slug { get; init; }
     public int? SteamAppId { get; set; }
+    /// <summary>A API que o games-index declara para o mod (`deploy.api`: "vulkan", "d3d12"...).
+    /// Decide como o ReShade entra: "vulkan" e a camada, nunca um proxy de DLL.</summary>
+    public string? Api { get; set; }
     public string? NexusUrl { get; set; }
     /// <summary>Fallback link (discussion/Discord) for rows without direct download or Nexus page.</summary>
     public string? InfoUrl { get; set; }
@@ -186,6 +203,9 @@ public class ModState
     public required string TargetDir { get; init; }
     public string? ExePath { get; init; }
     public bool ReShadePresent { get; set; }
+    /// <summary>O ReShade deste jogo e a camada Vulkan (global) mais o ReShade.ini da pasta, e nao
+    /// um proxy: <see cref="ReShadeDllName"/> fica null, porque nao ha DLL nossa na pasta para apagar.</summary>
+    public bool ReShadeViaCamadaVulkan { get; set; }
     public string? ReShadeDllName { get; set; }
     public string? ReShadeVersion { get; set; }
     /// <summary>Full path of the renodx addon file (enabled or disabled variant), if present.</summary>

@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Reflection;
@@ -119,6 +119,12 @@ public partial class CatalogService
                     { mod = m; break; }
                 var slug = mod.GetProperty("id").GetString();
                 if (slug is null) continue;
+                // A API vem no mod ou no jogo (o games-index repete nos dois, mas nao sempre).
+                static string? ApiDe(JsonElement e) =>
+                    e.TryGetProperty("deploy", out var dep) && dep.ValueKind == JsonValueKind.Object
+                    && dep.TryGetProperty("api", out var api) && api.ValueKind == JsonValueKind.String
+                        ? api.GetString() : null;
+                var apiDoMod = ApiDe(mod) ?? ApiDe(game);
 
                 string? url = null;
                 int bits = 0;
@@ -142,6 +148,7 @@ public partial class CatalogService
                 {
                     // enrich the wiki entry whose NAME matches this games-index game
                     target.SteamAppId ??= steamAppId;
+                    target.Api ??= apiDoMod;
                     if (url != null && target.DownloadUrl is null)
                     {
                         target.DownloadUrl = url;
@@ -172,6 +179,7 @@ public partial class CatalogService
                         DownloadUrl = url,
                         AddonBits = bits,
                         SteamAppId = steamAppId,
+                        Api = apiDoMod,
                         Working = working,
                         // NOT localized on purpose: Note is never rendered — it is the raw text
                         // AdviceService runs its (English) regexes over. Translating it would make

@@ -1559,6 +1559,9 @@ Only continue if you are going to play OFFLINE.</value>
   <data name="Install_ReShade_VerifyingSignature" xml:space="preserve">
     <value>Verifying the ReShade signature...</value>
   </data>
+  <data name="Install_ReShade_VulkanLayerUac" xml:space="preserve">
+    <value>This game runs on Vulkan: ReShade goes in as a Vulkan layer, which Windows only lets an administrator register. Confirm the prompt.</value>
+  </data>
   <data name="Install_Rollback_Done" xml:space="preserve">
     <value>The mod download failed. The ReShade just installed was removed, so the game is as it was. Try again.</value>
     <comment>Tirei a primeira pessoa ('que eu tinha acabado de instalar').</comment>

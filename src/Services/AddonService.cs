@@ -71,6 +71,16 @@ public class AddonService
             state.ReShadePresent = dll != null;
             state.ReShadeDllName = dll;
             state.ReShadeVersion = version;
+            // Jogo Vulkan: o ReShade nao mora na pasta, e a camada global; o ReShade.ini ao lado
+            // do exe e o que o liga NESTE jogo. Sem isto a tela dizia "sem ReShade" logo depois
+            // de instalar, e mandava instalar de novo.
+            if (dll is null && exePath is not null && File.Exists(Path.Combine(targetDir, "ReShade.ini"))
+                && VulkanLayerService.Applies(exePath)
+                && VulkanLayerService.IsRegistered(targetDir, PeUtils.Inspect(exePath, readImports: false)?.Is64Bit != false))
+            {
+                state.ReShadePresent = true;
+                state.ReShadeViaCamadaVulkan = true;
+            }
 
             var addons = Directory.GetFiles(targetDir, "renodx-*.addon*", SearchOption.TopDirectoryOnly)
                 .Where(f => f.EndsWith(".addon64", StringComparison.OrdinalIgnoreCase)
@@ -466,6 +476,14 @@ public class AddonService
             // lugar herdar o ETag de uma build que ja nao esta la, e a checagem de atualizacao
             // confia nesse ETag em vez de olhar os bytes
             InstalledModRegistry.Remove(state.AddonPath);
+        }
+        // Na camada Vulkan nao ha DLL na pasta: o que liga o ReShade neste jogo e o ReShade.ini.
+        // A camada e de todos os jogos Vulkan e fica registrada.
+        if (alsoReShade && state.ReShadeViaCamadaVulkan
+            && Directory.GetFiles(state.TargetDir, "*.addon*").Length == 0)
+        {
+            var ini = Path.Combine(state.TargetDir, "ReShade.ini");
+            if (File.Exists(ini)) File.Delete(ini);
         }
         if (alsoReShade && state.ReShadeDllName != null)
         {

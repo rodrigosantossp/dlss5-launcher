@@ -15,7 +15,9 @@ namespace RenoDXLauncher.Services;
 /// O que ele le, sem abrir o Tungsten:
 /// - `baixar.txt` (linha `pasta=`), a pasta de downloads escolhida; sem ela, a padrao;
 /// - `recomp\estado\*.json`, um por port instalado, com o executavel de jogar (`jogar`);
-/// - `recomp\recomplauncher.json`, o catalogo de ports, so para dar o nome do port.
+///
+/// Nome e capa de cada port vem do catalogo publico de recomps (<see cref="RecompCatalog"/>), e nao
+/// do Tungsten: o mesmo port instalado por outro caminho tem de sair igual.
 /// </summary>
 public static class TungstenScanner
 {
@@ -80,7 +82,6 @@ public static class TungstenScanner
         var games = new List<GameInfo>();
         var estados = Path.Combine(Raiz, "recomp", "estado");
         if (!Directory.Exists(estados)) return games;
-        var nomes = NomesDosPorts();
         foreach (var arquivo in SafeFiles(estados, "*.json"))
         {
             try
@@ -102,14 +103,16 @@ public static class TungstenScanner
                 }
                 if (exe is null) continue;
                 var chave = Path.GetFileNameWithoutExtension(arquivo);
-                var nome = nomes.TryGetValue(chave, out var n) ? n : chave;
+                var port = RecompCatalog.PorId(chave);
                 games.Add(new GameInfo
                 {
-                    Name = nome,
+                    Name = port?.NomeCompleto ?? NomesConhecidos.GetValueOrDefault(chave) ?? chave,
                     InstallDir = Path.GetDirectoryName(exe)!,
                     Store = GameStore.Recomp,
                     AppId = chave,
                     ExeHint = exe,
+                    ModSlug = ModsDosPorts.GetValueOrDefault(chave),
+                    CoverUrl = port?.Capa,
                 });
             }
             catch (Exception ex) { Log.Warn($"recomp {arquivo}: {ex.Message}"); }
@@ -117,30 +120,91 @@ public static class TungstenScanner
         return games;
     }
 
-    /// <summary>id do port -> "Nome do port (jogo original)", do catalogo guardado pelo Tungsten.</summary>
-    private static Dictionary<string, string> NomesDosPorts()
-    {
-        var nomes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        try
+    /// <summary>
+    /// O mod RenoDX de cada port: id do port no catalogo de recomps -> slug do mod no games-index.
+    ///
+    /// Os nomes nunca batem: o mod do Hookshot se chama "The Legend of Zelda: Ocarina of Time for
+    /// Switch 2", e o port, "Hookshot". So entra aqui um mod feito PARA o port: o shader que ele
+    /// troca e o do port, nao o do jogo original.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string> ModsDosPorts =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            var arquivo = Path.Combine(Raiz, "recomp", "recomplauncher.json");
-            if (!File.Exists(arquivo)) return nomes;
-            using var doc = JsonDocument.Parse(File.ReadAllText(arquivo));
-            if (!doc.RootElement.TryGetProperty("ports", out var ports) || ports.ValueKind != JsonValueKind.Array) return nomes;
-            foreach (var p in ports.EnumerateArray())
+            ["hookshot"] = "zelda-oot-oz",
+            ["sacredforest"] = "zelda-oot-oz",   // launcher do Hookshot: o mesmo renderizador
+            ["unleashedrecomp"] = "sonicunleashedrecomp",
+        };
+
+    /// <summary>O nome quando o catalogo de recomps ainda nao esta no disco (primeira abertura sem rede).</summary>
+    private static readonly Dictionary<string, string> NomesConhecidos = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["hookshot"] = "Hookshot (The Legend of Zelda: Ocarina of Time)",
+        ["unleashedrecomp"] = "Unleashed Recompiled (Sonic Unleashed)",
+    };
+
+    /// <summary>
+    /// Ports reconhecidos pelos arquivos que so eles tem, alem do exe de iniciar do catalogo.
+    ///
+    /// O Hookshot monta o jogo numa pasta propria, e quem quer uma segunda copia (um build com outro
+    /// patch, outra configuracao) a copia ou monta em outro lugar. O exe que ele roda e o hookshot.exe
+    /// da pasta montada, e nao o HookshotBuilder.exe que o catalogo diz para iniciar.
+    /// </summary>
+    private static readonly (string Id, string[] Arquivos)[] Assinaturas =
+    {
+        ("hookshot", new[] { "hookshot.exe", "hookshot_vk.dll" }),
+    };
+
+    /// <summary>
+    /// Troca, nos achados da varredura de disco, as pastas que sao um port conhecido pelo port:
+    /// nome, mod e capa certos, venha ele de onde vier (Tungsten, RecompLauncher, copia a mao).
+    ///
+    /// Sem isto, uma copia do Hookshot entrava como uma pasta qualquer chamada "Hookshot" (o
+    /// ProductName do exe), sem mod, e com a capa de outro jogo da Steam com esse nome.
+    /// </summary>
+    public static List<GameInfo> ReconhecerPorts(IEnumerable<GameInfo> achados)
+    {
+        var saida = new List<GameInfo>();
+        foreach (var g in achados)
+        {
+            if (g.Store is not (GameStore.Folder or GameStore.Manual) || g.EhSobra) { saida.Add(g); continue; }
+            var achado = Reconhecer(g.InstallDir);
+            if (achado is null) { saida.Add(g); continue; }
+            var (id, pasta, exe) = achado.Value;
+            var port = RecompCatalog.PorId(id);
+            var nome = port?.NomeCompleto ?? NomesConhecidos.GetValueOrDefault(id) ?? id;
+            // A pasta do port diz qual copia e qual: duas linhas "Hookshot (...)" iguais na grade nao.
+            var raiz = Path.GetFileName(pasta).Equals("bin", StringComparison.OrdinalIgnoreCase)
+                ? Path.GetDirectoryName(pasta)! : pasta;
+            var etiqueta = Path.GetFileName(raiz);
+            saida.Add(new GameInfo
             {
-                var id = p.TryGetProperty("id", out var v) ? v.GetString() : null;
-                var nome = p.TryGetProperty("nome", out var w) ? w.GetString() : null;
-                var jogo = p.TryGetProperty("jogo", out var j) ? j.GetString() : null;
-                if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(nome)) continue;
-                // O nome do port sozinho ("Hookshot") nao diz o jogo; o do jogo sozinho esconde que e um port.
-                nomes[id] = !string.IsNullOrWhiteSpace(jogo) && !nome.Contains(jogo, StringComparison.OrdinalIgnoreCase)
-                    ? $"{nome} ({jogo})"
-                    : nome;
-            }
+                Name = etiqueta.Equals(port?.Nome ?? id, StringComparison.OrdinalIgnoreCase) ? nome : $"{nome} · {etiqueta}",
+                InstallDir = pasta,
+                Store = GameStore.Recomp,
+                AppId = id,
+                ExeHint = exe,
+                ModSlug = ModsDosPorts.GetValueOrDefault(id),
+                CoverUrl = port?.Capa,
+            });
         }
-        catch (Exception ex) { Log.Warn($"recomp catalogo: {ex.Message}"); }
-        return nomes;
+        return saida;
+    }
+
+    /// <summary>A pasta (ou a `bin` dentro dela) e de um port conhecido? Pelos arquivos dele, ou
+    /// pelo exe de iniciar que o catalogo de recomps da.</summary>
+    private static (string Id, string Pasta, string Exe)? Reconhecer(string dir)
+    {
+        foreach (var pasta in new[] { dir, Path.Combine(dir, "bin") })
+        {
+            if (!Directory.Exists(pasta)) continue;
+            foreach (var (id, arquivos) in Assinaturas)
+                if (arquivos.All(a => File.Exists(Path.Combine(pasta, a))))
+                    return (id, pasta, Path.Combine(pasta, arquivos[0]));
+            foreach (var exe in SafeFiles(pasta, "*.exe"))
+                if (RecompCatalog.PorExe(exe) is { } port)
+                    return (port.Id, pasta, exe);
+        }
+        return null;
     }
 
     private static IEnumerable<string> SafeFiles(string dir, string padrao)

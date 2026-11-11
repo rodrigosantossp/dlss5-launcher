@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.101.0
+
+### Recomps com mod, capa e ReShade em Vulkan
+
+- **Recomps com mod RenoDX**: o Hookshot (The Legend of Zelda: Ocarina of Time) recebe o `renodx-zelda-oot-oz`, e o Unleashed Recompiled, o mod do Sonic Unleashed. O port e ligado ao mod pelo id, porque o nome do port nunca bate com o titulo do mod.
+- **Nome e capa dos recomps vem do catalogo publico da RecompStore** (`recomplauncher.com/pc-catalog.json`), baixado pelo proprio launcher e guardado por um dia. Sem depender do Tungsten, e sem a capa de outro jogo da Steam com o mesmo nome.
+- **Copias de um port em qualquer pasta** (uma segunda pasta do Hookshot, um port instalado a mao) sao reconhecidas pelos arquivos do port ou pelo exe de iniciar do catalogo, e aparecem como Recomp, com o nome da pasta para diferenciar.
+- **ReShade em jogo Vulkan pela camada Vulkan**, como no RHI: a instalacao de mod nao poe mais `dxgi.dll` num jogo que nunca o carrega. Registra a camada uma vez para a maquina e poe o `ReShade.ini` na pasta do jogo. Sem administrador, o launcher pede o UAC so para esse passo.
+- O `deploy.api` do games-index passa a decidir como o ReShade entra.
+
 ## v1.100.0
 
 ### Jogos do Tungsten, recomps e menos lixo na lista

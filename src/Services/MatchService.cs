@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using System.Text.RegularExpressions;
 using RenoDXLauncher.Models;
 
@@ -56,6 +56,14 @@ public static partial class MatchService
     /// from the installed side) — no prefix matching: "Dishonored 2" must never match "Dishonored".</summary>
     public static CatalogEntry? FindMatch(GameInfo game, IReadOnlyList<CatalogEntry> catalog)
     {
+        // O scanner que achou o jogo ja sabe qual mod vale (os recomps): o slug decide, e o nome
+        // nem entra. Sem o mod no catalogo, cai no caminho normal.
+        if (game.ModSlug is { Length: > 0 } slug)
+        {
+            var bySlug = catalog.Where(e => string.Equals(e.Slug, slug, StringComparison.OrdinalIgnoreCase)).ToList();
+            if (bySlug.Count > 0) return PickBest(bySlug);
+        }
+
         // O appid da Steam é autoritativo e sobrevive a títulos que o catálogo escreve
         // diferente ("Resident Evil 4" vs "Resident Evil 4 Remake", "SILENT HILL 2" vs
         // "Silent Hill 2 Remake"). Também é mais SEGURO que afrouxar a regra de nome:

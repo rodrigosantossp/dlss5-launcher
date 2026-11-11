@@ -96,6 +96,7 @@ public static class Cli
             "restaurar" or "restore" => await RestaurarAsync(rest),
             "diario" or "journal" => await DiarioAsync(rest.FirstOrDefault()),
             "doctor" => await DoctorAsync(),
+            "vklayer" => await VkLayerAsync(rest.FirstOrDefault()),
             "help" or "h" or "?" => Help(),
             _ => Unknown(cmd),
         };
@@ -1530,7 +1531,7 @@ public static class Cli
         var dllsAntes = new HashSet<string>(
             Directory.EnumerateFiles(dir, "*.dll").Select(f => Path.GetFileName(f)),
             StringComparer.OrdinalIgnoreCase);
-        var deploy = await new ReShadeService().DeployAsync(dir, exe, ctx.Rhi.GraphicsApi(game.Name),
+        var deploy = await new ReShadeService().DeployAsync(dir, exe, ctx.Rhi.GraphicsApi(game.Name) ?? mod.Api,
             ctx.Rhi.DllNameOverride(game.Name), progress);
         if (!deploy.Success) { Console.Error.WriteLine(deploy.Message); return 1; }
         try
@@ -1567,6 +1568,19 @@ public static class Cli
         AddonService.SetEnabled(state, enable);
         Console.WriteLine(L.T(enable ? "Cli_Toggle_Enabled" : "Cli_Toggle_Disabled", game.Name));
         return 0;
+    }
+
+    /// <summary>
+    /// Registra a camada Vulkan do ReShade (HKLM). E o passo que pede administrador: a interface
+    /// roda sem elevacao e chama isto com "runas" so para ele (ReShadeService.DeployCamadaVulkanAsync).
+    /// </summary>
+    private static async Task<int> VkLayerAsync(string? bits)
+    {
+        var is64 = !string.Equals(bits, "x86", StringComparison.OrdinalIgnoreCase);
+        var ok = await VulkanLayerService.DeployAsync(new ReShadeService(), AppPaths.DataDir, is64,
+            new Progress<string>(Console.WriteLine));
+        Console.WriteLine(ok ? L.T("Vulkan_LayerRegistered") : L.T("Dlss5_Manual_VulkanAdmin"));
+        return ok ? 0 : 1;
     }
 
     private static async Task<int> DoctorAsync()

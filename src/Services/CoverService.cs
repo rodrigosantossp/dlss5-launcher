@@ -35,6 +35,23 @@ public static partial class CoverService
 
             if (FindLocalCover(game, steamAppIdHint) is { } local) return local;
 
+            // A capa que o catalogo do jogo da (os recomps). Vem antes da busca por nome: para um
+            // port ela acha outro jogo da Steam com o mesmo nome ("Hookshot" e um jogo de 2018).
+            if (game.CoverUrl is { } capaUrl
+                && Uri.TryCreate(capaUrl, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps)
+            {
+                Directory.CreateDirectory(AppPaths.CoversDir);
+                // O nome do arquivo no catalogo ja traz um hash do conteudo (pc-hookshot-cover-1fae90af.jpg):
+                // capa nova, arquivo novo, e o cache nao precisa expirar.
+                var nomeArquivo = Regex.Replace(Path.GetFileName(uri.AbsolutePath), @"[^A-Za-z0-9._-]", "_");
+                if (nomeArquivo.Length > 0)
+                {
+                    var cachedUrl = Path.Combine(AppPaths.CoversDir, "url_" + nomeArquivo);
+                    if (File.Exists(cachedUrl)) return cachedUrl;
+                    if (await BaixarAsync(capaUrl, cachedUrl) is { } baixada) return baixada;
+                }
+            }
+
             var appId = game.SteamAppId ?? steamAppIdHint;
 
             // Sem appid: descobre um PELO NOME.
