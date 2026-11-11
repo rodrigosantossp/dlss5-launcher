@@ -1,6 +1,6 @@
 # Changelog
 
-## Não lançado
+## v1.100.0
 
 ### Jogos do Tungsten, recomps e menos lixo na lista
 
