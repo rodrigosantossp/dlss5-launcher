@@ -1,5 +1,15 @@
 # Changelog
 
+## Não lançado
+
+### Jogos do Tungsten, recomps e menos lixo na lista
+
+- **Jogos baixados pelo Tungsten** aparecem com a etiqueta "Tungsten": a pasta de downloads dele (a escolhida em `baixar.txt`, senão `%LOCALAPPDATA%\Vitrine\Jogos`) é lida diretamente. Antes ela ficava invisível, porque a varredura de disco pula `C:\Users` inteira.
+- **Recomps instalados pela aba Recomp do Tungsten** aparecem com a etiqueta "Recomp", com o nome do port e do jogo original (ex.: "Hookshot (The Legend of Zelda: Ocarina of Time)") e apontando para o executável de jogar de cada um.
+- As pastas `Games` e `Jogos` dentro do perfil do usuário entram na varredura como bibliotecas: é onde o Hookshot e outros ports gravam por padrão.
+- Pastas de programação e ferramentas na raiz do disco (repositórios, `C:\dev`, saídas de `target\debug`, `platform-tools`) não aparecem mais como jogo. Uma pasta largada na raiz agora precisa ter arquivos de jogo (motor Unity/Unreal, pacotes `.pak`, `steam_api`, etc.), não só um `.exe`.
+- QuickSFV, aria2c e os descompactadores de repack não contam mais como executável de jogo.
+
 ## v1.99.0
 
 ### Nova identidade visual
