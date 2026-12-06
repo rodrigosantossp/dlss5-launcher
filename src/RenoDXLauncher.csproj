@@ -116,7 +116,6 @@
 
          Ao recompilar (native\mfg\build.ps1), atualizar EmbeddedSha256 e EmbeddedLength em
          MfgService.cs: a extracao confere os dois e recusa o recurso que nao bater. -->
-    <EmbeddedResource Include="Assets\mfg\renodx-mfg.addon64" />
   </ItemGroup>
 
   <!-- O runtime pack traz createdump.exe, o utilitario de dump de processo da Microsoft.
